@@ -1,0 +1,67 @@
+// New system's schema - mirrors legacy-api's domain (see
+// legacy-api/grails-app/domain) so the two systems can be checked against
+// the same contract, not because this file is generated from that one.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Product {
+  id    Int    @id @default(autoincrement())
+  name  String
+  sku   String @unique
+  price Decimal @db.Decimal(10, 2)
+  stock Int
+
+  orderItems OrderItem[]
+
+  @@map("product")
+}
+
+model Customer {
+  id    Int    @id @default(autoincrement())
+  name  String
+  email String @unique
+
+  orders Order[]
+
+  @@map("customer")
+}
+
+enum OrderStatus {
+  PENDING
+  CONFIRMED
+  SHIPPED
+  CANCELLED
+}
+
+model Order {
+  id         Int         @id @default(autoincrement())
+  status     OrderStatus @default(PENDING)
+  customerId Int
+  customer   Customer    @relation(fields: [customerId], references: [id])
+  items      OrderItem[]
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
+
+  @@map("order")
+}
+
+model OrderItem {
+  id        Int     @id @default(autoincrement())
+  orderId   Int
+  order     Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId Int
+  product   Product @relation(fields: [productId], references: [id])
+  quantity  Int
+  // Price captured at purchase time - deliberately independent of
+  // Product.price, which may change after this order was placed.
+  unitPrice Decimal @db.Decimal(10, 2)
+
+  @@map("order_item")
+}
