@@ -1,14 +1,76 @@
 # new-api
 
-The modern replacement system: NestJS + TypeScript, with TypeORM/Prisma over
-its own PostgreSQL database (separate from `legacy-api`'s).
+The replacement system: NestJS + TypeScript, using Prisma over its own
+PostgreSQL database (`new-db` - separate from `legacy-api`'s `legacy-db`,
+see [docs/architecture.md](../docs/architecture.md#a-design-decision-that-applies-to-every-state-from-phase-2-onward)
+for why). It reimplements each endpoint and business rule from
+`legacy-api`, one entity at a time, checked against it by
+[contract-tests](../contract-tests/README.md) before
+[migration-gateway](../migration-gateway/README.md) is switched to route
+that entity here (see [docs/migration-log.md](../docs/migration-log.md)).
 
-This service is not implemented yet — it is built incrementally, entity by
-entity, in **Phase 3 (New system e incremental migration)**, following the
-contract in [`docs/openapi.yaml`](../docs/openapi.yaml).
+**Status: `Customer` implemented.** `Product` and `Order` follow in this
+same phase - see the root README's phase-by-phase tag list.
 
-## Planned responsibility
+## Running it standalone
 
-Reimplement each endpoint and business rule from `legacy-api`, verified
-identical via `contract-tests/` before `migration-gateway` is switched to
-route that entity here.
+Requires Node 22+.
+
+```bash
+# from new-api/
+npm install
+npx prisma generate
+npx prisma migrate deploy   # or `migrate dev` locally, applies migrations
+npm run start
+```
+
+By default this connects to PostgreSQL on `localhost:5434` (see `.env`,
+which is gitignored - copy the connection string from
+`docker-compose.yml`'s `new-db` service). Start that first:
+
+```bash
+# from the repo root
+docker compose up -d new-db
+```
+
+Or run the whole thing via Docker Compose from the repo root:
+
+```bash
+docker compose up new-db new-api
+```
+
+### Configuration
+
+| Variable | Meaning |
+|---|---|
+| `DATABASE_URL` | Prisma connection string for `new-db` |
+| `PORT` | HTTP port (default `3000`) |
+
+## Running the tests
+
+```bash
+npm run test:e2e
+```
+
+End-to-end specs (`test/*.e2e-spec.ts`) boot the real Nest application
+with Jest + Supertest against a real Postgres instance (truncated between
+tests). There's no separate unit-test layer here (unlike legacy-api's
+DataTest-mocked unit specs) - e2e-first is the idiomatic default for a
+NestJS service this size, and every code path here is already reachable
+through the API.
+
+## Notable implementation decisions
+
+- **Response bodies are shaped by hand** (`toCustomerResponse`, ...), not
+  returned as raw Prisma models, so the wire format matches
+  `docs/openapi.yaml` exactly, including `Decimal` fields being coerced to
+  plain JSON numbers (Prisma's `Decimal` serializes to a string by
+  default, which legacy-api's response bodies never do).
+- **A global `ValidationPipe`** (`src/main.ts`) is configured to produce
+  legacy-api's exact error shape and field-error codes
+  (`src/common/validation-error-codes.ts` maps class-validator's
+  constraint keys to Grails/GORM's constraint-derived codes, e.g.
+  `isEmail` -> `email.invalid`) so the same contract test assertions work
+  against both systems.
+- **Prisma error codes are translated at the service layer** (`P2002`
+  unique constraint -> 422) rather than left to surface as a raw 500.
