@@ -65,7 +65,42 @@ traffic, but noted because a real rollback at this point would need it.
 
 ## Product (Phase 3)
 
-*Recorded when `Product` is migrated.*
+**What:** Implemented `Product`'s full CRUD
+(`GET/POST /api/products`, `GET/PUT/DELETE /api/products/:id`) in
+`new-api`, proved it equivalent to `legacy-api` with
+[`contract-tests/specs/product.contract.spec.ts`](../contract-tests/specs/product.contract.spec.ts),
+then flipped `products` from `legacy` to `new` in `routing.yml`.
+
+**What the contract tests deliberately don't cover yet:** "deleting a
+product referenced by an order returns 409". That case needs `Order`,
+which doesn't exist on `new-api` until its own migration step - see the
+comment in `product.contract.spec.ts`. Faking the precondition (writing
+an order row directly into `new-db`, bypassing `new-api`'s own API) was
+considered and rejected: a contract test has to exercise the real API,
+not its database. The case is added to that same spec file once `Order`
+lands, below.
+
+**Verified beyond the contract tests:** same database-level check as
+`Customer` - confirmed a product created through `migration-gateway`
+lands in `new-db`. This run also caught a real operational gap first-hand:
+`docker compose up -d migration-gateway` alone did **not** pick up the
+`routing.yml` change, because Compose only recreates a container when the
+*service definition* changes, not when a bind-mounted file's contents do
+- an explicit `docker compose restart migration-gateway` was needed. This
+is exactly the operational note already written in
+`migration-gateway/README.md` and ADR-0002's rollback strategy
+(routing.yml is loaded once at startup, not hot-reloaded); this migration
+step is what actually exercised it for the first time.
+
+### Contingencia: si esto fallara
+
+Same mechanism as Customer's rollback: set `products: legacy` in
+`migration-gateway/config/routing.yml`, restart the gateway, commit the
+revert on its own. No data migration needed for the same reason - see
+Customer's entry above, and
+[ADR-0002](adr/0002-strangler-pattern.md#rollback-strategy) for the
+general signals that would motivate this in a real system with
+monitoring.
 
 ## Order (Phase 3)
 
