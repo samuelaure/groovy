@@ -1,0 +1,6 @@
+build/
+.gradle/
+out/
+*.war
+*.jar
+!gradle/wrapper/gradle-wrapper.jar
