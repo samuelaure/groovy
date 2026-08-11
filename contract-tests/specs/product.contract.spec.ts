@@ -62,14 +62,37 @@ describe('Product contract', () => {
     }
   });
 
-  // "Deleting a product referenced by an order returns 409" is NOT covered
-  // here yet: it needs Order, which isn't implemented on new-api until its
-  // own migration step. Adding it now would mean either faking the
-  // precondition (inserting an order directly into new-api's database,
-  // bypassing its API - not something a contract test should do) or
-  // testing legacy-api alone, which isn't cross-system contract testing.
-  // This case is added to this file once Order lands (see
-  // order.contract.spec.ts and the corresponding migration-log entry).
+  it('deleting a product referenced by an order returns 409, identically on both systems', async () => {
+    const responses = await Promise.all(
+      SYSTEMS.map(async (system) => {
+        const customer = await api.post(system, '/api/customers', {
+          name: 'Order Blocker',
+          email: `blocker-${system}-${Date.now()}@example.com`,
+        });
+        const product = await api.post(system, '/api/products', {
+          name: 'Thingamajig',
+          sku: `THI-${system}-${Date.now()}`,
+          price: 3,
+          stock: 10,
+        });
+        await api.post(system, '/api/orders', {
+          customerId: (customer.data as { id: number }).id,
+          items: [{ productId: (product.data as { id: number }).id, quantity: 1 }],
+        });
+
+        return api.delete(
+          system,
+          `/api/products/${(product.data as { id: number }).id}`,
+        );
+      }),
+    );
+
+    for (const response of responses) {
+      expect(response.status).toBe(409);
+      assertMatchesSchema('ConflictError', response.data);
+      expect((response.data as { error: string }).error).toBe('conflict');
+    }
+  });
 
   it('a duplicate sku is rejected with 422 and the same fieldErrors code on both systems', async () => {
     for (const system of SYSTEMS) {
