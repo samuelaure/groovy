@@ -53,9 +53,32 @@ its own service instead of routing logic living inside `legacy-api` or
 
 ## State 3 — Mixed routing (Phase 3)
 
-*Added once at least one entity is migrated to `new-api` while another is
-still on `legacy-api` - captured at the most interesting point of the
-migration, not at its start or end.*
+Captured with `Customer` and `Product` migrated to `new-api` and `Order`
+still on `legacy-api` - the most interesting point of the migration, where
+`migration-gateway` is genuinely splitting traffic by entity and both
+backends are simultaneously live in production (per this project's
+definition of it). `Order` stays last because it's the entity with real
+cross-entity business rules (stock checks against `Product`, status
+transitions) - see §5 of the founding plan for the migration-order
+reasoning.
+
+```mermaid
+flowchart LR
+    client[Client] --> gw[migration-gateway]
+    gw -->|"customers, products"| new[new-api\nNestJS + Prisma]
+    gw -->|"orders"| legacy[legacy-api\nGroovy + Grails]
+    new --> newdb[(new-db\nPostgreSQL)]
+    legacy --> legacydb[(legacy-db\nPostgreSQL)]
+```
+
+Both databases are simultaneously in active use here, each owning
+different entities - never the same entity split between them (see the
+design decision below). `new-api`'s response shapes and error codes are
+verified identical to `legacy-api`'s by
+[contract-tests](../contract-tests/README.md) for every migrated entity
+before its `routing.yml` entry changes - see
+[ADR-0003](adr/0003-contract-testing.md) and
+[docs/migration-log.md](migration-log.md).
 
 ## State 4 — New system only (Phase 4)
 
