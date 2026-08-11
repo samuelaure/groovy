@@ -1,9 +1,12 @@
 # Orchestrates the full migration lab: legacy + gateway + new + databases.
 #
-# Phase 1: legacy-api joins the two databases scaffolded in Phase 0. Each
-# remaining service is added to this file in the phase that implements it
-# (see docs/migration-log.md and the root README for the phase-by-phase tag
-# history).
+# Phase 2: migration-gateway joins legacy-api. legacy-api's own port
+# (8081) stays published too, deliberately, so the DoD for this phase -
+# "talking through the gateway behaves identically to talking to legacy
+# directly" - can actually be checked side by side instead of taken on
+# faith. Each remaining service is added to this file in the phase that
+# implements it (see docs/migration-log.md and the root README for the
+# phase-by-phase tag history).
 #
 # legacy-db and legacy-api run by default through Phase 1-3, while the
 # legacy system is still in active use. At cutover (Phase 4) both move
@@ -41,6 +44,21 @@ services:
     depends_on:
       legacy-db:
         condition: service_healthy
+
+  migration-gateway:
+    build: ./migration-gateway
+    environment:
+      LEGACY_API_URL: http://legacy-api:8080
+      NEW_API_URL: http://new-api:3000
+    ports:
+      - "8082:8080"
+    volumes:
+      # Bind-mounted rather than baked in, so flipping an entity to new-api
+      # (Phase 3) is an edit + `docker compose up -d migration-gateway`,
+      # never a rebuild.
+      - ./migration-gateway/config/routing.yml:/app/config/routing.yml:ro
+    depends_on:
+      - legacy-api
 
   new-db:
     image: postgres:16-alpine
