@@ -8,8 +8,10 @@
 # docs/migration-log.md for the history of these changes and
 # docs/adr/0002-strangler-pattern.md for the rollback strategy.
 #
-# Phase 2: everything still points at legacy-api. Migration hasn't started.
+# Phase 3: Customer migrated to new-api, proven equivalent by
+# contract-tests/specs/customer.contract.spec.ts first. Product and Order
+# remain on legacy-api until their own contract tests pass.
 routes:
-  customers: legacy
+  customers: new
   products: legacy
   orders: legacy
