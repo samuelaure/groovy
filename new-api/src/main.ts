@@ -1,6 +1,7 @@
 import { NestFactory } from '@nestjs/core';
 import { UnprocessableEntityException, ValidationPipe } from '@nestjs/common';
 import { AppModule } from './app.module';
+import { toFieldErrors } from './common/validation-error-codes';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
@@ -15,10 +16,7 @@ async function bootstrap() {
       exceptionFactory: (errors) =>
         new UnprocessableEntityException({
           error: 'validation_error',
-          fieldErrors: errors.map((e) => ({
-            field: e.property,
-            code: Object.keys(e.constraints ?? { invalid: true })[0],
-          })),
+          fieldErrors: toFieldErrors(errors),
         }),
     }),
   );

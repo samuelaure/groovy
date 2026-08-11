@@ -6,6 +6,7 @@ import {
 import { Test } from '@nestjs/testing';
 import { AppModule } from '../../src/app.module';
 import { PrismaService } from '../../src/prisma/prisma.service';
+import { toFieldErrors } from '../../src/common/validation-error-codes';
 
 // Mirrors the ValidationPipe configuration in src/main.ts - e2e specs boot
 // a real Nest application (not just a mocked module), the same pipe setup
@@ -23,10 +24,7 @@ export async function createTestApp(): Promise<INestApplication> {
       exceptionFactory: (errors) =>
         new UnprocessableEntityException({
           error: 'validation_error',
-          fieldErrors: errors.map((e) => ({
-            field: e.property,
-            code: Object.keys(e.constraints ?? { invalid: true })[0],
-          })),
+          fieldErrors: toFieldErrors(errors),
         }),
     }),
   );
