@@ -70,24 +70,8 @@ describe('Products (e2e)', () => {
       .expect(404);
   });
 
-  it('refuses to delete a product referenced by an order with 409', async () => {
-    const customer = await request(app.getHttpServer())
-      .post('/api/customers')
-      .send({ name: 'Grace Hopper', email: 'grace@example.com' });
-    const product = await request(app.getHttpServer())
-      .post('/api/products')
-      .send({ name: 'Gadget', sku: 'GAD-1', price: 4.5, stock: 2 });
-    await request(app.getHttpServer())
-      .post('/api/orders')
-      .send({
-        customerId: customer.body.id,
-        items: [{ productId: product.body.id, quantity: 1 }],
-      });
-
-    const response = await request(app.getHttpServer())
-      .delete(`/api/products/${product.body.id}`)
-      .expect(409);
-
-    expect(response.body.error).toBe('conflict');
-  });
+  // "Refuses to delete a product referenced by an order with 409" is
+  // added once Order lands (see orders.e2e-spec.ts) - it needs
+  // POST /api/orders, which doesn't exist on new-api until that entity's
+  // own migration step.
 });
