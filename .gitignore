@@ -5,3 +5,12 @@ build/
 .gradle/
 *.env
 .DS_Store
+out/
+.idea/
+*.iml
+*.ipr
+*.iws
+.project
+.settings/
+.classpath
+Thumbs.db
