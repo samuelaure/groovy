@@ -13,9 +13,9 @@ flowchart LR
     classDef dormant stroke-dasharray: 4 3
 ```
 
-*(Current status: **Phase 1 — Legacy system**. `legacy-api` is complete,
-tested, and serving all traffic directly (no gateway yet); the diagram
-above shows where the project is headed. See
+*(Current status: **Phase 2 — Migration Gateway**. `migration-gateway` now
+fronts all traffic, still routing 100% of it to `legacy-api` (0% migrated);
+the diagram above shows where the project is headed. See
 [Exploring the migration, phase by phase](#exploring-the-migration-phase-by-phase).)*
 
 ## What this is
@@ -45,13 +45,18 @@ and [docs/retrospective.md](docs/retrospective.md) (Phase 4).
 docker compose up
 ```
 
-This currently starts `legacy-api`, `legacy-db` and `new-db`. `legacy-api`
-is reachable at `http://localhost:8081/api/...` — see
-[legacy-api/README.md](legacy-api/README.md#trying-it-manually) for example
-requests. As each remaining service is implemented, this section is
-updated so the command always reflects what actually runs by default at
-that point in the history — see the phase-by-phase guide below for how to
-see earlier or later states.
+This currently starts `legacy-api`, `legacy-db`, `migration-gateway` and
+`new-db`. Talk to the system through the gateway at
+`http://localhost:8082/api/...` — see
+[migration-gateway/README.md](migration-gateway/README.md#trying-it-manually)
+for example requests. `legacy-api` also stays reachable directly on
+`http://localhost:8081/api/...`, deliberately, so its responses can be
+compared side by side with the gateway's — see
+[legacy-api/README.md](legacy-api/README.md#trying-it-manually). As each
+remaining service is implemented, this section is updated so the command
+always reflects what actually runs by default at that point in the
+history — see the phase-by-phase guide below for how to see earlier or
+later states.
 
 ## Exploring the migration, phase by phase
 
@@ -86,7 +91,7 @@ docker compose --profile legacy up legacy-api
 | Path | Service | Status |
 |------|---------|--------|
 | [`legacy-api/`](legacy-api/README.md) | Groovy + Grails legacy backend | **Done (Phase 1)** |
-| [`migration-gateway/`](migration-gateway/README.md) | Groovy + Spring Boot Strangler proxy | Phase 2 |
+| [`migration-gateway/`](migration-gateway/README.md) | Groovy + Spring Boot Strangler proxy | **Done (Phase 2)** |
 | [`new-api/`](new-api/README.md) | NestJS + TypeScript replacement | Phase 3 |
 | [`contract-tests/`](contract-tests/README.md) | Legacy-vs-new contract test suite | Phase 3 |
 | [`docs/openapi.yaml`](docs/openapi.yaml) | Authoritative API contract | Phase 0 (skeleton) |
@@ -95,8 +100,9 @@ docker compose --profile legacy up legacy-api
 
 High-level diagrams for each state of the system (legacy-only, gateway
 introduced, mixed routing, new-only) live in
-[docs/architecture.md](docs/architecture.md). The legacy-only diagram is
-in place as of Phase 1; the rest are added as each phase reaches them.
+[docs/architecture.md](docs/architecture.md). Legacy-only and
+gateway-introduced are in place as of Phases 1-2; the rest are added as
+each phase reaches them.
 
 ## Migration status
 
@@ -112,7 +118,7 @@ recorded as an ADR in [docs/adr/](docs/adr/), each with its risks and
 contingencies:
 
 - [0001 — Monorepo](docs/adr/0001-monorepo.md)
-- 0002 — Strangler pattern (Phase 2)
+- [0002 — Strangler pattern](docs/adr/0002-strangler-pattern.md)
 - 0003 — Contract testing (Phase 3)
 
 ## Benchmarks & retrospective

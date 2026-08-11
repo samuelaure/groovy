@@ -1,0 +1,15 @@
+# Which backend system serves each entity's traffic right now: "legacy" or
+# "new" (see gateway.targets in application.yml for what those resolve to).
+#
+# Changing an entry here is always its own commit
+# (`chore(migration-gateway): route <entity> traffic to new-api`), never
+# bundled with the feat commit that implemented the entity in new-api -
+# implementing and activating are two different decisions. See
+# docs/migration-log.md for the history of these changes and
+# docs/adr/0002-strangler-pattern.md for the rollback strategy.
+#
+# Phase 2: everything still points at legacy-api. Migration hasn't started.
+routes:
+  customers: legacy
+  products: legacy
+  orders: legacy

@@ -1,0 +1,8 @@
+server:
+  port: 8080
+
+gateway:
+  routing-config-path: ${ROUTING_CONFIG_PATH:config/routing.yml}
+  targets:
+    legacy: ${LEGACY_API_URL:http://legacy-api:8080}
+    new: ${NEW_API_URL:http://new-api:3000}
