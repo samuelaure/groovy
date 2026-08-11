@@ -35,28 +35,33 @@ import static org.junit.jupiter.api.Assertions.assertEquals
  * plain JUnit 5 SpringBootTest was used instead to get a reliable
  * ApplicationContext for this one full-stack test).
  *
- * Uses the project's real config/routing.yml (customers/products/orders
- * all -> legacy, per Phase 2), only pointing "legacy" at WireMock's
- * ephemeral port instead of the real legacy-api.
+ * Uses the project's real config/routing.yml, whatever it currently says
+ * (it evolves through Phase 3 as entities migrate - see
+ * docs/migration-log.md) - both possible targets ("legacy" and "new")
+ * are pointed at the same WireMock stub, so this test verifies proxying
+ * behavior itself without caring which target a given resource is
+ * currently assigned to. That assignment is RoutingTable's job, already
+ * covered by RoutingTableSpec.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class ProxyControllerTest {
 
-    static WireMockServer legacyStub = new WireMockServer(0)
+    static WireMockServer backendStub = new WireMockServer(0)
 
     @BeforeAll
     static void startStub() {
-        legacyStub.start()
+        backendStub.start()
     }
 
     @AfterAll
     static void stopStub() {
-        legacyStub.stop()
+        backendStub.stop()
     }
 
     @DynamicPropertySource
     static void registerTargets(DynamicPropertyRegistry registry) {
-        registry.add('gateway.targets.legacy', { -> "http://localhost:${legacyStub.port()}".toString() })
+        registry.add('gateway.targets.legacy', { -> "http://localhost:${backendStub.port()}".toString() })
+        registry.add('gateway.targets.new', { -> "http://localhost:${backendStub.port()}".toString() })
     }
 
     @Value('${local.server.port}')
@@ -66,12 +71,12 @@ class ProxyControllerTest {
 
     @AfterEach
     void resetStub() {
-        legacyStub.resetAll()
+        backendStub.resetAll()
     }
 
     @Test
     void 'forwards a GET request for a resource routed to legacy, preserving status and body'() {
-        legacyStub.stubFor(get(urlEqualTo('/api/customers/1'))
+        backendStub.stubFor(get(urlEqualTo('/api/customers/1'))
             .willReturn(aResponse().withStatus(200).withHeader('Content-Type', 'application/json').withBody('{"id":1,"name":"Ada"}')))
 
         ResponseEntity<String> response = rest.getForEntity("http://localhost:${gatewayPort}/api/customers/1", String)
@@ -82,7 +87,7 @@ class ProxyControllerTest {
 
     @Test
     void 'forwards a POST request body untouched and returns the backend status verbatim'() {
-        legacyStub.stubFor(post(urlEqualTo('/api/customers'))
+        backendStub.stubFor(post(urlEqualTo('/api/customers'))
             .willReturn(aResponse().withStatus(201).withHeader('Content-Type', 'application/json').withBody('{"id":2,"name":"Grace"}')))
 
         HttpHeaders headers = new HttpHeaders()
@@ -93,13 +98,13 @@ class ProxyControllerTest {
 
         assertEquals(201, response.statusCode.value())
         assertEquals('{"id":2,"name":"Grace"}', response.body)
-        legacyStub.verify(postRequestedFor(urlEqualTo('/api/customers'))
+        backendStub.verify(postRequestedFor(urlEqualTo('/api/customers'))
             .withRequestBody(equalToJson('{"name":"Grace","email":"grace@example.com"}')))
     }
 
     @Test
     void 'forwards the backend error status without altering it'() {
-        legacyStub.stubFor(post(urlEqualTo('/api/orders/1/confirm'))
+        backendStub.stubFor(post(urlEqualTo('/api/orders/1/confirm'))
             .willReturn(aResponse().withStatus(409).withHeader('Content-Type', 'application/json').withBody('{"error":"conflict","message":"insufficient stock"}')))
 
         ResponseEntity<String> response = rest.postForEntity("http://localhost:${gatewayPort}/api/orders/1/confirm", null, String)
