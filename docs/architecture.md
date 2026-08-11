@@ -30,7 +30,26 @@ Postgres).
 
 ## State 2 — Gateway introduced (Phase 2)
 
-*Added when `migration-gateway` is implemented.*
+`migration-gateway` is now the single entry point. Every request, for
+every entity, still ends up at `legacy-api` - `routing.yml` sends 100% of
+traffic to `legacy`, i.e. migration is still at 0% - but clients no longer
+talk to `legacy-api` directly. This phase's DoD is exactly that this
+detour is unobservable: a request through the gateway and the same
+request straight to `legacy-api` return identical responses (verified
+manually - see `migration-gateway/README.md#trying-it-manually`).
+
+```mermaid
+flowchart LR
+    client[Client] --> gw[migration-gateway]
+    gw -->|"routing.yml: 100% legacy"| legacy[legacy-api\nGroovy + Grails]
+    legacy --> legacydb[(legacy-db\nPostgreSQL)]
+    gw -.->|not yet used| new[new-api]:::dormant
+    classDef dormant stroke-dasharray: 4 3
+```
+
+See [ADR-0002](adr/0002-strangler-pattern.md) for why the gateway exists as
+its own service instead of routing logic living inside `legacy-api` or
+`new-api`, and its rollback strategy.
 
 ## State 3 — Mixed routing (Phase 3)
 
