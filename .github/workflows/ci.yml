@@ -1,0 +1,31 @@
+# Grows incrementally with each phase: this file gains one job per service
+# as that service is implemented (legacy-api in Phase 1, migration-gateway
+# in Phase 2, new-api + contract-tests in Phase 3), rather than being
+# written all at once at the end.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  validate-repo:
+    name: Validate repo structure and config files
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate docker-compose.yml
+        run: docker compose config
+
+      - name: Validate docs/openapi.yaml is parseable YAML
+        run: |
+          pip install pyyaml
+          python -c "import yaml; yaml.safe_load(open('docs/openapi.yaml'))"
+
+      - name: Check required top-level files exist
+        run: |
+          test -f LICENSE
+          test -f README.md
+          test -f docker-compose.yml

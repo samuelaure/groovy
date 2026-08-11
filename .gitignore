@@ -1,0 +1,7 @@
+tmp/
+.claude/
+node_modules/
+build/
+.gradle/
+*.env
+.DS_Store
