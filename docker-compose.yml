@@ -1,10 +1,10 @@
 # Orchestrates the full migration lab: legacy + gateway + new + databases.
 #
-# Phase 2: migration-gateway joins legacy-api. legacy-api's own port
-# (8081) stays published too, deliberately, so the DoD for this phase -
-# "talking through the gateway behaves identically to talking to legacy
-# directly" - can actually be checked side by side instead of taken on
-# faith. Each remaining service is added to this file in the phase that
+# Phase 3: new-api joins the stack, migrated entity by entity behind
+# migration-gateway's routing.yml. Both legacy-api's and new-api's ports
+# stay published directly, deliberately, so any entity's behavior can be
+# compared across systems the same way Phase 2 compared gateway vs.
+# direct. Each remaining service is added to this file in the phase that
 # implements it (see docs/migration-log.md and the root README for the
 # phase-by-phase tag history).
 #
@@ -70,6 +70,21 @@ services:
       - "5434:5432"
     volumes:
       - new-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U new_api -d new_api"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  new-api:
+    build: ./new-api
+    environment:
+      DATABASE_URL: postgresql://new_api:new_api@new-db:5432/new_api?schema=public
+    ports:
+      - "8083:3000"
+    depends_on:
+      new-db:
+        condition: service_healthy
 
 volumes:
   legacy-db-data:

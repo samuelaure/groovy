@@ -2,14 +2,14 @@ openapi: 3.0.3
 info:
   title: API Migration Lab
   description: >
-    Authoritative contract between legacy-api and new-api. This is a Phase 0
-    skeleton: paths are declared per the migration order (Customer -> Product
-    -> Order), but request/response schemas are filled in as each entity is
-    actually implemented, starting in Phase 1 (legacy-api) and completed
-    during Phase 3 (new-api + contract-tests).
-  version: 0.1.0
+    Authoritative contract between legacy-api and new-api, enforced by
+    contract-tests/. Both systems are expected to produce byte-for-byte
+    equivalent responses (aside from database-assigned ids, which are
+    independent per system - see docs/architecture.md) for every operation
+    here.
+  version: 1.0.0
 servers:
-  - url: http://localhost:8080
+  - url: http://localhost:8082
     description: migration-gateway (routes to legacy-api or new-api per entity)
 
 paths:
@@ -21,13 +21,31 @@ paths:
       responses:
         "200":
           description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Customer" }
     post:
       operationId: createCustomer
       summary: Create a customer
       tags: [Customer]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CustomerInput" }
       responses:
         "201":
           description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Customer" }
+        "422":
+          description: Validation error (blank name, invalid/duplicate email)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ValidationError" }
 
   /api/customers/{id}:
     get:
@@ -39,8 +57,14 @@ paths:
       responses:
         "200":
           description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Customer" }
         "404":
           description: Not found
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NotFoundError" }
 
   /api/products:
     get:
@@ -50,13 +74,31 @@ paths:
       responses:
         "200":
           description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Product" }
     post:
       operationId: createProduct
       summary: Create a product
       tags: [Product]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ProductInput" }
       responses:
         "201":
           description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Product" }
+        "422":
+          description: Validation error (blank name/sku, duplicate sku, negative price/stock)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ValidationError" }
 
   /api/products/{id}:
     get:
@@ -68,19 +110,36 @@ paths:
       responses:
         "200":
           description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Product" }
         "404":
           description: Not found
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NotFoundError" }
     put:
       operationId: updateProduct
       summary: Update a product
       tags: [Product]
       parameters:
         - $ref: "#/components/parameters/IdParam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ProductInput" }
       responses:
         "200":
           description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Product" }
         "404":
           description: Not found
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NotFoundError" }
     delete:
       operationId: deleteProduct
       summary: Delete a product
@@ -92,6 +151,14 @@ paths:
           description: No content
         "404":
           description: Not found
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NotFoundError" }
+        "409":
+          description: Product still referenced by an existing order item
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ConflictError" }
 
   /api/orders:
     get:
@@ -101,13 +168,31 @@ paths:
       responses:
         "200":
           description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Order" }
     post:
       operationId: createOrder
       summary: Create an order
       tags: [Order]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/OrderInput" }
       responses:
         "201":
           description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Order" }
+        "422":
+          description: Validation error (unknown customerId/productId)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ValidationError" }
 
   /api/orders/{id}:
     get:
@@ -119,25 +204,41 @@ paths:
       responses:
         "200":
           description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Order" }
         "404":
           description: Not found
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NotFoundError" }
 
   /api/orders/{id}/confirm:
     post:
       operationId: confirmOrder
       summary: >
         Confirm an order. Fails if any OrderItem exceeds available product
-        stock; on success, decrements stock accordingly.
+        stock (no partial confirmation); on success, decrements stock for
+        every item atomically with the status change.
       tags: [Order]
       parameters:
         - $ref: "#/components/parameters/IdParam"
       responses:
         "200":
           description: OK
-        "409":
-          description: Insufficient stock for one or more items
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Order" }
         "404":
           description: Not found
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NotFoundError" }
+        "409":
+          description: Insufficient stock for one or more items
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ConflictError" }
 
   /api/orders/{id}/cancel:
     post:
@@ -149,10 +250,19 @@ paths:
       responses:
         "200":
           description: OK
-        "409":
-          description: Order already SHIPPED, cannot be cancelled
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Order" }
         "404":
           description: Not found
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NotFoundError" }
+        "409":
+          description: Order already SHIPPED, cannot be cancelled
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ConflictError" }
 
 components:
   parameters:
@@ -162,9 +272,116 @@ components:
       required: true
       schema:
         type: string
+
   schemas:
-    # Filled in as each entity is implemented (see docs/migration-log.md).
-    Product: {}
-    Customer: {}
-    Order: {}
-    OrderItem: {}
+    Customer:
+      type: object
+      required: [id, name, email]
+      additionalProperties: false
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        email: { type: string, format: email }
+
+    CustomerInput:
+      type: object
+      required: [name, email]
+      properties:
+        name: { type: string, minLength: 1 }
+        email: { type: string, format: email }
+
+    Product:
+      type: object
+      required: [id, name, sku, price, stock]
+      additionalProperties: false
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        sku: { type: string }
+        price: { type: number, minimum: 0 }
+        stock: { type: integer, minimum: 0 }
+
+    ProductInput:
+      type: object
+      required: [name, sku, price, stock]
+      properties:
+        name: { type: string, minLength: 1 }
+        sku: { type: string, minLength: 1 }
+        price: { type: number, minimum: 0 }
+        stock: { type: integer, minimum: 0 }
+
+    OrderStatus:
+      type: string
+      enum: [PENDING, CONFIRMED, SHIPPED, CANCELLED]
+
+    OrderItemOutput:
+      type: object
+      required: [id, productId, sku, quantity, unitPrice]
+      additionalProperties: false
+      properties:
+        id: { type: integer }
+        productId: { type: integer }
+        sku: { type: string }
+        quantity: { type: integer, minimum: 1 }
+        unitPrice: { type: number, minimum: 0 }
+
+    Order:
+      type: object
+      required: [id, status, customer, items]
+      additionalProperties: false
+      properties:
+        id: { type: integer }
+        status: { $ref: "#/components/schemas/OrderStatus" }
+        customer: { $ref: "#/components/schemas/Customer" }
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/OrderItemOutput" }
+
+    OrderItemInput:
+      type: object
+      required: [productId, quantity]
+      properties:
+        productId: { type: integer }
+        quantity: { type: integer, minimum: 1 }
+
+    OrderInput:
+      type: object
+      required: [customerId, items]
+      properties:
+        customerId: { type: integer }
+        items:
+          type: array
+          minItems: 1
+          items: { $ref: "#/components/schemas/OrderItemInput" }
+
+    NotFoundError:
+      type: object
+      required: [error, message]
+      additionalProperties: false
+      properties:
+        error: { type: string, enum: [not_found] }
+        message: { type: string }
+
+    ConflictError:
+      type: object
+      required: [error, message]
+      additionalProperties: false
+      properties:
+        error: { type: string, enum: [conflict] }
+        message: { type: string }
+
+    ValidationError:
+      type: object
+      required: [error]
+      additionalProperties: false
+      properties:
+        error: { type: string, enum: [validation_error] }
+        message: { type: string }
+        fieldErrors:
+          type: array
+          items:
+            type: object
+            required: [field, code]
+            properties:
+              field: { type: string }
+              code: { type: string }

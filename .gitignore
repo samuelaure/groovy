@@ -2,6 +2,7 @@ tmp/
 .claude/
 node_modules/
 build/
+dist/
 .gradle/
 *.env
 .DS_Store

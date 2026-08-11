@@ -1,0 +1,23 @@
+{
+  "name": "contract-tests",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Runs the same case set against legacy-api and new-api, derived from docs/openapi.yaml, so an entity is only cut over in migration-gateway once its behavior is proven identical.",
+  "scripts": {
+    "test": "jest --runInBand"
+  },
+  "dependencies": {
+    "ajv": "^8.17.1",
+    "ajv-formats": "^3.0.1",
+    "axios": "^1.7.9",
+    "js-yaml": "^4.1.0"
+  },
+  "devDependencies": {
+    "@types/jest": "^30.0.0",
+    "@types/js-yaml": "^4.0.9",
+    "@types/node": "^22.10.2",
+    "jest": "^30.0.0",
+    "ts-jest": "^29.2.5",
+    "typescript": "5.9.3"
+  }
+}
