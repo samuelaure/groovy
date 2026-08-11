@@ -148,3 +148,55 @@ jobs:
 
       - name: Run e2e tests
         run: npm run test:e2e
+
+  contract-tests:
+    name: contract-tests (full stack)
+    runs-on: ubuntu-latest
+    # Only worth the cost of building and booting the whole stack once
+    # each service already passes its own isolated tests.
+    needs: [legacy-api, new-api]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: contract-tests/package-lock.json
+
+      # Real legacy-api and new-api containers, each with their own real
+      # database - contract-tests exists specifically to exercise the
+      # actual integration, not a mocked approximation of either system.
+      - name: Start legacy-api and new-api
+        run: docker compose up -d --build legacy-db legacy-api new-db new-api
+
+      - name: Wait for both APIs to accept requests
+        run: |
+          for i in $(seq 1 30); do
+            legacy_ok=false; new_ok=false
+            curl -sf http://localhost:8081/api/customers > /dev/null && legacy_ok=true
+            curl -sf http://localhost:8083/api/customers > /dev/null && new_ok=true
+            [ "$legacy_ok" = true ] && [ "$new_ok" = true ] && exit 0
+            sleep 2
+          done
+          echo "Services did not become ready in time" >&2
+          exit 1
+
+      - name: Install dependencies
+        working-directory: contract-tests
+        run: npm ci
+
+      - name: Run contract tests
+        working-directory: contract-tests
+        env:
+          LEGACY_API_URL: http://localhost:8081
+          NEW_API_URL: http://localhost:8083
+        run: npm test
+
+      - name: Show service logs on failure
+        if: failure()
+        run: docker compose logs legacy-api new-api
+
+      - name: Tear down
+        if: always()
+        run: docker compose down -v
