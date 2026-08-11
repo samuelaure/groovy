@@ -13,8 +13,9 @@ flowchart LR
     classDef dormant stroke-dasharray: 4 3
 ```
 
-*(Current status: **Phase 0 — Foundation**. Only the databases exist so far;
-the diagram above shows where the project is headed. See
+*(Current status: **Phase 1 — Legacy system**. `legacy-api` is complete,
+tested, and serving all traffic directly (no gateway yet); the diagram
+above shows where the project is headed. See
 [Exploring the migration, phase by phase](#exploring-the-migration-phase-by-phase).)*
 
 ## What this is
@@ -36,8 +37,7 @@ old one off. That reasoning is captured deliberately in this repo's Git
 history (branches, `--no-ff` merges, and tags per phase), in a
 data-backed legacy-vs-new benchmark, and in an honest reflection on where
 this exercise simplifies reality — see [docs/realism-gap.md](docs/realism-gap.md)
-once it exists (Phase 1) and [docs/retrospective.md](docs/retrospective.md)
-(Phase 4).
+and [docs/retrospective.md](docs/retrospective.md) (Phase 4).
 
 ## Quick start
 
@@ -45,17 +45,13 @@ once it exists (Phase 1) and [docs/retrospective.md](docs/retrospective.md)
 docker compose up
 ```
 
-This currently starts only `new-db` (and `legacy-db` under the `legacy`
-profile). As each service is implemented, this section is updated so the
-command always reflects what actually runs by default at that point in the
-history — see the phase-by-phase guide below for how to see earlier or
-later states.
-
-To also start the legacy database (and, from Phase 1 onward, `legacy-api`):
-
-```bash
-docker compose --profile legacy up
-```
+This currently starts `legacy-api`, `legacy-db` and `new-db`. `legacy-api`
+is reachable at `http://localhost:8081/api/...` — see
+[legacy-api/README.md](legacy-api/README.md#trying-it-manually) for example
+requests. As each remaining service is implemented, this section is
+updated so the command always reflects what actually runs by default at
+that point in the history — see the phase-by-phase guide below for how to
+see earlier or later states.
 
 ## Exploring the migration, phase by phase
 
@@ -89,7 +85,7 @@ docker compose --profile legacy up legacy-api
 
 | Path | Service | Status |
 |------|---------|--------|
-| [`legacy-api/`](legacy-api/README.md) | Groovy + Grails legacy backend | Phase 1 |
+| [`legacy-api/`](legacy-api/README.md) | Groovy + Grails legacy backend | **Done (Phase 1)** |
 | [`migration-gateway/`](migration-gateway/README.md) | Groovy + Spring Boot Strangler proxy | Phase 2 |
 | [`new-api/`](new-api/README.md) | NestJS + TypeScript replacement | Phase 3 |
 | [`contract-tests/`](contract-tests/README.md) | Legacy-vs-new contract test suite | Phase 3 |
@@ -99,7 +95,8 @@ docker compose --profile legacy up legacy-api
 
 High-level diagrams for each state of the system (legacy-only, gateway
 introduced, mixed routing, new-only) live in
-[docs/architecture.md](docs/architecture.md), added starting Phase 1.
+[docs/architecture.md](docs/architecture.md). The legacy-only diagram is
+in place as of Phase 1; the rest are added as each phase reaches them.
 
 ## Migration status
 
@@ -122,7 +119,7 @@ contingencies:
 
 - [docs/benchmarks.md](docs/benchmarks.md) — legacy vs. new latency/throughput comparison (Phase 3)
 - [docs/retrospective.md](docs/retrospective.md) — honest closing reflection (Phase 4)
-- [docs/realism-gap.md](docs/realism-gap.md) — what real-migration problems this exercise doesn't have, and how they'd be handled if it did (Phase 1)
+- [docs/realism-gap.md](docs/realism-gap.md) — what real-migration problems this exercise doesn't have, and how they'd be handled if it did
 
 ## License
 
