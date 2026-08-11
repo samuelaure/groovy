@@ -4,18 +4,16 @@
 
 ```mermaid
 flowchart LR
-    subgraph "Target state (Phase 4)"
-        client[Client] --> gw[migration-gateway]
-        gw --> new[new-api · NestJS]
-        new --> newdb[(new-db)]
-        legacy[legacy-api · Grails]:::dormant -.-> legacydb[(legacy-db)]:::dormant
-    end
+    client[Client] --> gw[migration-gateway]
+    gw --> new[new-api · NestJS]
+    new --> newdb[(new-db)]
+    legacy[legacy-api · Grails]:::dormant -.-> legacydb[(legacy-db)]:::dormant
     classDef dormant stroke-dasharray: 4 3
 ```
 
-*(Current status: **Phase 2 — Migration Gateway**. `migration-gateway` now
-fronts all traffic, still routing 100% of it to `legacy-api` (0% migrated);
-the diagram above shows where the project is headed. See
+*(Current status: **Phase 3 complete — 100% of traffic on `new-api`**.
+`legacy-api` (dashed above) stays running for reference and rollback
+until Phase 4's cutover retires it. See
 [Exploring the migration, phase by phase](#exploring-the-migration-phase-by-phase).)*
 
 ## What this is
@@ -45,18 +43,17 @@ and [docs/retrospective.md](docs/retrospective.md) (Phase 4).
 docker compose up
 ```
 
-This currently starts `legacy-api`, `legacy-db`, `migration-gateway` and
-`new-db`. Talk to the system through the gateway at
-`http://localhost:8082/api/...` — see
-[migration-gateway/README.md](migration-gateway/README.md#trying-it-manually)
-for example requests. `legacy-api` also stays reachable directly on
-`http://localhost:8081/api/...`, deliberately, so its responses can be
-compared side by side with the gateway's — see
-[legacy-api/README.md](legacy-api/README.md#trying-it-manually). As each
-remaining service is implemented, this section is updated so the command
-always reflects what actually runs by default at that point in the
-history — see the phase-by-phase guide below for how to see earlier or
-later states.
+This starts all five services: `legacy-api`, `legacy-db`,
+`migration-gateway`, `new-api`, `new-db`. Talk to the system through the
+gateway at `http://localhost:8082/api/...` — it now routes 100% of
+traffic to `new-api` (`http://localhost:8083/api/...`, also reachable
+directly). `legacy-api` stays reachable directly too on
+`http://localhost:8081/api/...`, deliberately, so any endpoint's
+behavior can still be compared side by side against the system it
+replaced — see [migration-gateway/README.md](migration-gateway/README.md#trying-it-manually).
+This section is updated again once Phase 4's cutover moves `legacy-api`
+behind the `legacy` profile — see the phase-by-phase guide below for how
+to see earlier or later states.
 
 ## Exploring the migration, phase by phase
 
@@ -92,23 +89,24 @@ docker compose --profile legacy up legacy-api
 |------|---------|--------|
 | [`legacy-api/`](legacy-api/README.md) | Groovy + Grails legacy backend | **Done (Phase 1)** |
 | [`migration-gateway/`](migration-gateway/README.md) | Groovy + Spring Boot Strangler proxy | **Done (Phase 2)** |
-| [`new-api/`](new-api/README.md) | NestJS + TypeScript replacement | Phase 3 |
-| [`contract-tests/`](contract-tests/README.md) | Legacy-vs-new contract test suite | Phase 3 |
-| [`docs/openapi.yaml`](docs/openapi.yaml) | Authoritative API contract | Phase 0 (skeleton) |
+| [`new-api/`](new-api/README.md) | NestJS + TypeScript replacement | **Done (Phase 3)** |
+| [`contract-tests/`](contract-tests/README.md) | Legacy-vs-new contract test suite | **Done (Phase 3)** |
+| [`docs/openapi.yaml`](docs/openapi.yaml) | Authoritative API contract | **Done (Phase 3)** |
 
 ## Architecture
 
 High-level diagrams for each state of the system (legacy-only, gateway
 introduced, mixed routing, new-only) live in
-[docs/architecture.md](docs/architecture.md). Legacy-only and
-gateway-introduced are in place as of Phases 1-2; the rest are added as
-each phase reaches them.
+[docs/architecture.md](docs/architecture.md). Legacy-only,
+gateway-introduced, and mixed-routing are in place as of Phases 1-3; the
+new-only state is added at Phase 4's cutover.
 
 ## Migration status
 
 The chronological log of what was migrated, when, why, and what rollback
 contingency was considered for each step lives in
-[docs/migration-log.md](docs/migration-log.md), started in Phase 3.
+[docs/migration-log.md](docs/migration-log.md). All three entities
+(`Customer`, `Product`, `Order`) are migrated as of Phase 3.
 
 ## Architecture decisions
 
@@ -119,11 +117,11 @@ contingencies:
 
 - [0001 — Monorepo](docs/adr/0001-monorepo.md)
 - [0002 — Strangler pattern](docs/adr/0002-strangler-pattern.md)
-- 0003 — Contract testing (Phase 3)
+- [0003 — Contract testing](docs/adr/0003-contract-testing.md)
 
 ## Benchmarks & retrospective
 
-- [docs/benchmarks.md](docs/benchmarks.md) — legacy vs. new latency/throughput comparison (Phase 3)
+- [docs/benchmarks.md](docs/benchmarks.md) — legacy vs. new latency/throughput comparison
 - [docs/retrospective.md](docs/retrospective.md) — honest closing reflection (Phase 4)
 - [docs/realism-gap.md](docs/realism-gap.md) — what real-migration problems this exercise doesn't have, and how they'd be handled if it did
 

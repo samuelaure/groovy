@@ -8,10 +8,11 @@
 # docs/migration-log.md for the history of these changes and
 # docs/adr/0002-strangler-pattern.md for the rollback strategy.
 #
-# Phase 3: Customer and Product migrated to new-api, each proven
-# equivalent by its own contract test suite first. Order remains on
-# legacy-api until its contract tests pass.
+# Phase 3 complete: all three entities migrated to new-api, each proven
+# equivalent by its own contract test suite first. 100% of traffic is on
+# new-api - legacy-api stays running (see docker-compose.yml) purely for
+# reference and rollback until Phase 4's cutover.
 routes:
   customers: new
   products: new
-  orders: legacy
+  orders: new

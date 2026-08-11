@@ -61,11 +61,20 @@ specs assert on shared, stateful side effects (stock decrementing, unique
 email/sku constraints), so isolating call order per file matters more than
 wall-clock speed here.
 
-## What's covered so far
+## Coverage
+
+100% of the entities in `docs/openapi.yaml` (Phase 3 complete):
 
 - `customer.contract.spec.ts` - full CRUD-minus-delete, validation errors
   (invalid email, blank name, duplicate email), 404.
+- `product.contract.spec.ts` - full CRUD, validation errors (duplicate
+  sku, negative stock), delete-conflict (409) when a product is still
+  referenced by an order item, 404.
+- `order.contract.spec.ts` - the full create-confirm happy path with
+  stock decrementing, insufficient-stock 409, cancelling a `PENDING`
+  order, unknown-customer validation, 404.
 
-`product.contract.spec.ts` and `order.contract.spec.ts` are added as
-those entities are migrated (Phase 3), in the same commit that implements
-each entity in `new-api`.
+Each spec file was added in the same phase as the entity's migration to
+`new-api` - see `docs/migration-log.md` for the history, including two
+cases deliberately deferred and later restored: Product's
+delete-conflict case needed `Order` to exist on `new-api` first.

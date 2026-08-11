@@ -104,5 +104,54 @@ monitoring.
 
 ## Order (Phase 3)
 
-*Recorded when `Order` is migrated - this closes the migration; see the
-summary added here once all three entities are done.*
+**What:** Implemented `Order`'s endpoints (`GET/POST /api/orders`,
+`GET /api/orders/:id`, `POST /:id/confirm`, `POST /:id/cancel`) in
+`new-api`, including its business rules - stock check on confirm (no
+partial confirmation, atomic decrement via a Prisma `$transaction`) and
+refusing to cancel a `SHIPPED` order - implemented to match
+`legacy-api`'s `OrderService` exactly. Proved equivalent with
+[`contract-tests/specs/order.contract.spec.ts`](../contract-tests/specs/order.contract.spec.ts),
+then flipped `orders` from `legacy` to `new` in `routing.yml`. This also
+restored `product.contract.spec.ts`'s delete-conflict case, deferred
+during Product's migration step because it needed `Order` to exist.
+
+**Why last:** The entity with real cross-entity business logic (stock
+checks against `Product`, status-transition rules) - by construction the
+riskiest to migrate, so it comes after the mechanism (implement →
+contract-test → route → verify) had already been proven twice on simpler
+entities.
+
+**Verified beyond the contract tests:** same database-level check as
+Customer and Product - an order created and confirmed through
+`migration-gateway` lands in `new-db`.
+
+### Contingencia: si esto fallara
+
+Same mechanism as Customer's and Product's rollback: set `orders: legacy`
+in `migration-gateway/config/routing.yml`, restart the gateway, commit the
+revert on its own. Unlike the other two entities, a rolled-back `Order`
+has one extra wrinkle worth naming: any orders confirmed against
+`new-api` (with stock already decremented on `new-api`'s `Product` rows)
+would need that stock state reconciled back into `legacy-api`'s database
+before `legacy-api` could safely resume owning `Order` and `Product`
+writes - not attempted here since this project has no real traffic to
+force the issue, but it's the concrete shape a real rollback of a
+stock-affecting entity would need to handle, beyond the routing change
+itself. See [ADR-0002](adr/0002-strangler-pattern.md#rollback-strategy)
+for the general signals that would motivate a rollback.
+
+## Summary: migration complete
+
+All three entities are migrated. `routing.yml` sends 100% of traffic to
+`new-api`; `legacy-api` keeps running (see `docker-compose.yml`) purely
+as a reference and rollback path until Phase 4's cutover retires it.
+
+What actually made each step safe wasn't the migration order alone - it
+was that every step followed the same mechanism, verified twice
+(automated contract tests *and* a manual database-level check that
+traffic really moved), and every mismatch the contract tests caught
+(the validation-error-code divergence found during Customer's migration)
+got fixed *before* the routing change, not after. See
+[ADR-0003](adr/0003-contract-testing.md) for what that process actually
+taught, and [docs/benchmarks.md](benchmarks.md) for whether the result
+was worth it, measured rather than assumed.
