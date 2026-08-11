@@ -1,0 +1,170 @@
+openapi: 3.0.3
+info:
+  title: API Migration Lab
+  description: >
+    Authoritative contract between legacy-api and new-api. This is a Phase 0
+    skeleton: paths are declared per the migration order (Customer -> Product
+    -> Order), but request/response schemas are filled in as each entity is
+    actually implemented, starting in Phase 1 (legacy-api) and completed
+    during Phase 3 (new-api + contract-tests).
+  version: 0.1.0
+servers:
+  - url: http://localhost:8080
+    description: migration-gateway (routes to legacy-api or new-api per entity)
+
+paths:
+  /api/customers:
+    get:
+      operationId: listCustomers
+      summary: List customers
+      tags: [Customer]
+      responses:
+        "200":
+          description: OK
+    post:
+      operationId: createCustomer
+      summary: Create a customer
+      tags: [Customer]
+      responses:
+        "201":
+          description: Created
+
+  /api/customers/{id}:
+    get:
+      operationId: getCustomer
+      summary: Get a customer by id
+      tags: [Customer]
+      parameters:
+        - $ref: "#/components/parameters/IdParam"
+      responses:
+        "200":
+          description: OK
+        "404":
+          description: Not found
+
+  /api/products:
+    get:
+      operationId: listProducts
+      summary: List products
+      tags: [Product]
+      responses:
+        "200":
+          description: OK
+    post:
+      operationId: createProduct
+      summary: Create a product
+      tags: [Product]
+      responses:
+        "201":
+          description: Created
+
+  /api/products/{id}:
+    get:
+      operationId: getProduct
+      summary: Get a product by id
+      tags: [Product]
+      parameters:
+        - $ref: "#/components/parameters/IdParam"
+      responses:
+        "200":
+          description: OK
+        "404":
+          description: Not found
+    put:
+      operationId: updateProduct
+      summary: Update a product
+      tags: [Product]
+      parameters:
+        - $ref: "#/components/parameters/IdParam"
+      responses:
+        "200":
+          description: OK
+        "404":
+          description: Not found
+    delete:
+      operationId: deleteProduct
+      summary: Delete a product
+      tags: [Product]
+      parameters:
+        - $ref: "#/components/parameters/IdParam"
+      responses:
+        "204":
+          description: No content
+        "404":
+          description: Not found
+
+  /api/orders:
+    get:
+      operationId: listOrders
+      summary: List orders
+      tags: [Order]
+      responses:
+        "200":
+          description: OK
+    post:
+      operationId: createOrder
+      summary: Create an order
+      tags: [Order]
+      responses:
+        "201":
+          description: Created
+
+  /api/orders/{id}:
+    get:
+      operationId: getOrder
+      summary: Get an order by id
+      tags: [Order]
+      parameters:
+        - $ref: "#/components/parameters/IdParam"
+      responses:
+        "200":
+          description: OK
+        "404":
+          description: Not found
+
+  /api/orders/{id}/confirm:
+    post:
+      operationId: confirmOrder
+      summary: >
+        Confirm an order. Fails if any OrderItem exceeds available product
+        stock; on success, decrements stock accordingly.
+      tags: [Order]
+      parameters:
+        - $ref: "#/components/parameters/IdParam"
+      responses:
+        "200":
+          description: OK
+        "409":
+          description: Insufficient stock for one or more items
+        "404":
+          description: Not found
+
+  /api/orders/{id}/cancel:
+    post:
+      operationId: cancelOrder
+      summary: Cancel an order. Not allowed if the order is already SHIPPED.
+      tags: [Order]
+      parameters:
+        - $ref: "#/components/parameters/IdParam"
+      responses:
+        "200":
+          description: OK
+        "409":
+          description: Order already SHIPPED, cannot be cancelled
+        "404":
+          description: Not found
+
+components:
+  parameters:
+    IdParam:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+  schemas:
+    # Filled in as each entity is implemented (see docs/migration-log.md).
+    Product: {}
+    Customer: {}
+    Order: {}
+    OrderItem: {}
