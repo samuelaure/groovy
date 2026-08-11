@@ -5,6 +5,8 @@ import groovy.json.JsonOutput
 
 class ProductController {
 
+    ProductService productService
+
     static allowedMethods = [index: 'GET', show: 'GET', save: 'POST', update: 'PUT', delete: 'DELETE']
 
     def index() {
@@ -21,8 +23,8 @@ class ProductController {
     }
 
     def save() {
-        Product product = new Product(request.JSON)
-        if (!product.save()) {
+        Product product = productService.create(request.JSON)
+        if (product.hasErrors()) {
             renderJson(422, ApiError.validation(product.errors))
             return
         }
@@ -35,8 +37,8 @@ class ProductController {
             renderJson(404, ApiError.notFound('Product', params.id))
             return
         }
-        product.properties = request.JSON
-        if (!product.save()) {
+        product = productService.update(product, request.JSON)
+        if (product.hasErrors()) {
             renderJson(422, ApiError.validation(product.errors))
             return
         }
@@ -49,7 +51,10 @@ class ProductController {
             renderJson(404, ApiError.notFound('Product', params.id))
             return
         }
-        product.delete(flush: true)
+        if (!productService.delete(product)) {
+            renderJson(409, ApiError.conflict("Product ${params.id} has existing orders and cannot be deleted".toString()))
+            return
+        }
         render(status: 204)
     }
 

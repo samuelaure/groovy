@@ -5,6 +5,8 @@ import groovy.json.JsonOutput
 
 class CustomerController {
 
+    CustomerService customerService
+
     static allowedMethods = [index: 'GET', show: 'GET', save: 'POST']
 
     def index() {
@@ -21,8 +23,8 @@ class CustomerController {
     }
 
     def save() {
-        Customer customer = new Customer(request.JSON)
-        if (!customer.save()) {
+        Customer customer = customerService.create(request.JSON)
+        if (customer.hasErrors()) {
             renderJson(422, ApiError.validation(customer.errors))
             return
         }

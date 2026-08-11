@@ -44,7 +44,8 @@ class OrderController {
             return
         }
 
-        if (!order.save()) {
+        order = orderService.persistNewOrder(order)
+        if (order.hasErrors()) {
             renderJson(422, ApiError.validation(order.errors))
             return
         }

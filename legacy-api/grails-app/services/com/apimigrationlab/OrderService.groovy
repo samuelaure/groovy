@@ -5,6 +5,13 @@ import grails.gorm.transactions.Transactional
 @Transactional
 class OrderService {
 
+    // Returned regardless of whether validation succeeded - callers check
+    // hasErrors() themselves.
+    Order persistNewOrder(Order order) {
+        order.save(flush: true)
+        order
+    }
+
     /**
      * Confirms a PENDING order: fails as a whole (no partial confirmation)
      * if any line item requests more than the product's available stock.
