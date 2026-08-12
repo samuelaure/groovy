@@ -11,10 +11,11 @@ flowchart LR
     classDef dormant stroke-dasharray: 4 3
 ```
 
-*(Current status: **Phase 3 complete — 100% of traffic on `new-api`**.
-`legacy-api` (dashed above) stays running for reference and rollback
-until Phase 4's cutover retires it. See
-[Exploring the migration, phase by phase](#exploring-the-migration-phase-by-phase).)*
+*(Current status: **Phase 4 complete — cutover done.** `legacy-api`
+(dashed above) is switched off by default and only runs on demand, via
+`docker compose --profile legacy up`. This is the project's final state -
+see [Exploring the migration, phase by phase](#exploring-the-migration-phase-by-phase)
+to revisit any earlier one.)*
 
 ## What this is
 
@@ -43,17 +44,22 @@ and [docs/retrospective.md](docs/retrospective.md) (Phase 4).
 docker compose up
 ```
 
-This starts all five services: `legacy-api`, `legacy-db`,
-`migration-gateway`, `new-api`, `new-db`. Talk to the system through the
-gateway at `http://localhost:8082/api/...` — it now routes 100% of
-traffic to `new-api` (`http://localhost:8083/api/...`, also reachable
-directly). `legacy-api` stays reachable directly too on
-`http://localhost:8081/api/...`, deliberately, so any endpoint's
-behavior can still be compared side by side against the system it
-replaced — see [migration-gateway/README.md](migration-gateway/README.md#trying-it-manually).
-This section is updated again once Phase 4's cutover moves `legacy-api`
-behind the `legacy` profile — see the phase-by-phase guide below for how
-to see earlier or later states.
+This starts `new-db`, `new-api` and `migration-gateway` - the system as
+it actually runs in production, post-cutover. Talk to it through the
+gateway at `http://localhost:8082/api/...` (also reachable directly on
+`new-api`'s own port, `http://localhost:8083/api/...`).
+
+`legacy-api` is not part of the default flow anymore - it's switched off,
+the way it would be after a real cutover - but nothing about it was
+deleted. Bring it up on demand, alongside everything else, whenever you
+want to compare against it or explore its data:
+
+```bash
+docker compose --profile legacy up -d
+```
+
+This adds `legacy-db` and `legacy-api` (reachable directly on
+`http://localhost:8081/api/...`) to the running stack.
 
 ## Exploring the migration, phase by phase
 
@@ -76,11 +82,10 @@ git checkout phase-1-legacy-system   # explore that state in detached HEAD
 git log --graph --oneline --all      # see the shape of the migration
 ```
 
-To bring the legacy system up on demand at any point in the history
-(including after cutover, once it moves behind the profile):
+To bring the legacy system up on demand at any point in the history:
 
 ```bash
-docker compose --profile legacy up legacy-api
+docker compose --profile legacy up -d legacy-db legacy-api
 ```
 
 ## Repository map
@@ -95,18 +100,17 @@ docker compose --profile legacy up legacy-api
 
 ## Architecture
 
-High-level diagrams for each state of the system (legacy-only, gateway
-introduced, mixed routing, new-only) live in
-[docs/architecture.md](docs/architecture.md). Legacy-only,
-gateway-introduced, and mixed-routing are in place as of Phases 1-3; the
-new-only state is added at Phase 4's cutover.
+High-level diagrams for all four states of the system (legacy-only,
+gateway introduced, mixed routing, new-only/cutover) live in
+[docs/architecture.md](docs/architecture.md), one per phase.
 
 ## Migration status
 
 The chronological log of what was migrated, when, why, and what rollback
-contingency was considered for each step lives in
-[docs/migration-log.md](docs/migration-log.md). All three entities
-(`Customer`, `Product`, `Order`) are migrated as of Phase 3.
+contingency was considered for each step - plus the cutover itself -
+lives in [docs/migration-log.md](docs/migration-log.md). All three
+entities (`Customer`, `Product`, `Order`) are migrated, and legacy has
+been switched off by default since Phase 4.
 
 ## Architecture decisions
 
@@ -118,11 +122,12 @@ contingencies:
 - [0001 — Monorepo](docs/adr/0001-monorepo.md)
 - [0002 — Strangler pattern](docs/adr/0002-strangler-pattern.md)
 - [0003 — Contract testing](docs/adr/0003-contract-testing.md)
+- [0004 — Keep migration-gateway post-cutover](docs/adr/0004-keep-gateway-post-cutover.md)
 
 ## Benchmarks & retrospective
 
 - [docs/benchmarks.md](docs/benchmarks.md) — legacy vs. new latency/throughput comparison
-- [docs/retrospective.md](docs/retrospective.md) — honest closing reflection (Phase 4)
+- [docs/retrospective.md](docs/retrospective.md) — honest closing reflection, written at the actual close of the project
 - [docs/realism-gap.md](docs/realism-gap.md) — what real-migration problems this exercise doesn't have, and how they'd be handled if it did
 
 ## License

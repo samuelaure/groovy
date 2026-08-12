@@ -143,8 +143,8 @@ for the general signals that would motivate a rollback.
 ## Summary: migration complete
 
 All three entities are migrated. `routing.yml` sends 100% of traffic to
-`new-api`; `legacy-api` keeps running (see `docker-compose.yml`) purely
-as a reference and rollback path until Phase 4's cutover retires it.
+`new-api`; `legacy-api` kept running (see `docker-compose.yml`) purely as
+a reference and rollback path through the rest of Phase 3.
 
 What actually made each step safe wasn't the migration order alone - it
 was that every step followed the same mechanism, verified twice
@@ -155,3 +155,28 @@ got fixed *before* the routing change, not after. See
 [ADR-0003](adr/0003-contract-testing.md) for what that process actually
 taught, and [docs/benchmarks.md](benchmarks.md) for whether the result
 was worth it, measured rather than assumed.
+
+## Cutover (Phase 4)
+
+**What:** `legacy-db` and `legacy-api` moved behind the `legacy` Docker
+Compose profile - `docker compose up` no longer starts them by default,
+simulating the legacy system being switched off in production. Nothing
+was deleted: both remain fully runnable on demand
+(`docker compose --profile legacy up legacy-db legacy-api`) for as long
+as anyone wants to compare against them or dig through their data.
+
+`migration-gateway` was **not** retired, even though it no longer has a
+routing decision left to make (`routing.yml` has sent 100% of traffic to
+`new-api` since Order's migration). It stays the system's permanent
+entry point - see [ADR-0004](adr/0004-keep-gateway-post-cutover.md) for
+the full reasoning, alternatives considered, and the contingency for
+retiring it later if that judgment call stops making sense.
+
+**This closes the migration.** From `phase-1-legacy-system` to
+`phase-4-cutover`, every step - implement, contract-test, route, verify,
+document the rollback that was never needed - is preserved in the tagged
+git history (see the root README's phase-by-phase table). Closing
+reflection on the whole project, including what would be done
+differently, lives in
+[docs/retrospective.md](retrospective.md), written now, at the actual
+close, rather than assembled in hindsight from notes taken earlier.

@@ -11,6 +11,13 @@ It has no domain model and no business logic of its own. Anything beyond
 `legacy-api` or `new-api`, not here - see
 [docs/adr/0002-strangler-pattern.md](../docs/adr/0002-strangler-pattern.md).
 
+**Status: `routing.yml` sends 100% of traffic to `new-api`** - the
+migration finished in Phase 3. The gateway itself was **kept running as
+the system's permanent entry point at cutover** rather than retired, even
+though it no longer has a routing decision left to make - see
+[docs/adr/0004-keep-gateway-post-cutover.md](../docs/adr/0004-keep-gateway-post-cutover.md)
+for why.
+
 ## Running it standalone
 
 Requires JDK 17. The Gradle wrapper is committed, so no local Gradle
@@ -18,19 +25,23 @@ install is needed.
 
 ```bash
 # from migration-gateway/
-LEGACY_API_URL=http://localhost:8081 ./gradlew bootRun
+NEW_API_URL=http://localhost:8083 ./gradlew bootRun
 ```
 
-Or via Docker Compose from the repo root, alongside the services it routes
-to:
+Or via Docker Compose from the repo root, alongside the service it
+actually routes to day to day:
 
 ```bash
-docker compose up legacy-db legacy-api migration-gateway
+docker compose up new-db new-api migration-gateway
 ```
 
-The gateway is then reachable at `http://localhost:8082/api/...` - compare
-it against `legacy-api` directly on `http://localhost:8081/api/...`; as of
-Phase 2 they must answer identically.
+The gateway is reachable at `http://localhost:8082/api/...`. To also
+bring up `legacy-api` for comparison (it's behind the `legacy` Docker
+Compose profile since Phase 4):
+
+```bash
+docker compose --profile legacy up -d legacy-db legacy-api
+```
 
 ### Configuration
 
@@ -59,32 +70,45 @@ a routing change is always a deliberate restart, not a silent runtime flip.
   of that file): boots the full app on a random port and drives it over
   real HTTP against a WireMock stand-in for a backend, asserting that
   status, headers and body all pass through unchanged, including error
-  responses like 409.
+  responses like 409. Deliberately routing-agnostic (both possible targets
+  point at the same stub), after a real CI failure when Phase 3's routing
+  changes broke an earlier version of this test that assumed everything
+  always routed to `legacy` - see the `fix(migration-gateway)` commit in
+  the Phase 3 history.
 
 ## Trying it manually
 
-With `legacy-db`, `legacy-api` and `migration-gateway` running:
+With `new-db`, `new-api` and `migration-gateway` running:
 
 ```bash
-# through the gateway
 curl -X POST http://localhost:8082/api/customers \
   -H 'Content-Type: application/json' \
   -d '{"name":"Ada Lovelace","email":"ada@example.com"}'
+```
 
-# straight to legacy-api, for comparison
+To compare against `legacy-api` directly (bring it up via the `legacy`
+profile first):
+
+```bash
 curl -X POST http://localhost:8081/api/customers \
   -H 'Content-Type: application/json' \
   -d '{"name":"Ada Lovelace","email":"ada@example.com"}'
 ```
 
-Both should behave identically - same status codes, same response shape.
+Both should behave identically - same status codes, same response shape -
+which was the whole point of routing every entity through this service
+during the migration, and remains true now for whatever's left running
+behind it.
 
 ## Responsibility within the system
 
-Every client request goes through this service from Phase 2 onward - it's
-the single entry point that makes it possible to migrate one entity at a
-time without the client ever knowing which backend actually served a given
-request. See [docs/architecture.md](../docs/architecture.md) for how this
-fits with `legacy-api` and `new-api` at each stage of the migration, and
-[docs/migration-log.md](../docs/migration-log.md) (from Phase 3) for the
-history of `routing.yml` changes.
+Every client request goes through this service - it was the single entry
+point that made it possible to migrate one entity at a time without the
+client ever knowing which backend actually served a given request
+(Phases 2-3), and it stays the single entry point post-cutover (Phase 4)
+for the same reason: nothing about the client-facing contract should
+change just because the backend behind it did. See
+[docs/architecture.md](../docs/architecture.md) for how this fits with
+`legacy-api` and `new-api` at each stage, and
+[docs/migration-log.md](../docs/migration-log.md) for the full history of
+`routing.yml` changes.
