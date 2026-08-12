@@ -80,10 +80,36 @@ before its `routing.yml` entry changes - see
 [ADR-0003](adr/0003-contract-testing.md) and
 [docs/migration-log.md](migration-log.md).
 
-## State 4 — New system only (Phase 4)
+## State 4 — New system only (Phase 4, cutover)
 
-*Added at cutover, once `routing.yml` sends 100% of traffic to `new-api`
-and `legacy-api` moves behind the `legacy` Docker Compose profile.*
+`legacy-db` and `legacy-api` move behind the `legacy` Docker Compose
+profile: `docker compose up` no longer starts them by default, matching a
+real cutover where the old system is switched off in production. They
+stay fully runnable on demand (`docker compose --profile legacy up
+legacy-db legacy-api`) for reference and rollback - nothing is deleted,
+only stopped from running unless asked for.
+
+`migration-gateway` is **not** retired - it stays as the system's
+permanent entry point rather than being torn down now that routing is no
+longer split between two backends. See
+[ADR-0004](adr/0004-keep-gateway-post-cutover.md) for the reasoning and
+its own contingency if that judgment call turns out wrong later.
+
+```mermaid
+flowchart LR
+    client[Client] --> gw[migration-gateway]
+    gw --> new[new-api\nNestJS + Prisma]
+    new --> newdb[(new-db\nPostgreSQL)]
+    legacy[legacy-api\nGroovy + Grails]:::dormant -.->|"docker compose --profile legacy up"| legacydb[(legacy-db)]:::dormant
+    classDef dormant stroke-dasharray: 4 3
+```
+
+This is the state the repository is in by default from this point
+forward. Every earlier state above is still fully explorable via its
+phase tag (see the root README) - checking out `phase-2-migration-gateway`
+and running `docker compose up` reproduces State 2 exactly, because the
+compose file and code at that commit are what they were, regardless of
+what `main` looks like now.
 
 ## A design decision that applies to every state from Phase 2 onward
 
