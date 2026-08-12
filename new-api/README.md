@@ -90,9 +90,11 @@ curl -X POST http://localhost:8083/api/orders/1/confirm
 
 ## Responsibility within the system
 
-Receives 100% of traffic as of Phase 3's completion. `legacy-api` keeps
-running behind it (see the root `docker-compose.yml`) purely as a
-reference and rollback path until Phase 4's cutover retires it for good.
+Receives 100% of traffic as of Phase 3's completion. As of Phase 4's
+cutover, `legacy-api` sits behind Docker Compose's `legacy` profile,
+switched off by default and kept solely for reference and rollback (see
+the root `docker-compose.yml`) - nothing about that changes what this
+service does or how it's reached.
 
 ## Notable implementation decisions
 

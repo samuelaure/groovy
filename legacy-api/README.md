@@ -6,6 +6,11 @@ PostgreSQL, tested with Spock. It owns the catalog/inventory domain
 (`Product`, `Customer`, `Order`, `OrderItem`) and implements the endpoints
 and business rules described in [`docs/openapi.yaml`](../docs/openapi.yaml).
 
+**Status: fully migrated (Phase 3) and switched off by default (Phase 4
+cutover)** - kept running behind Docker Compose's `legacy` profile for
+reference and rollback. See
+[docs/adr/0002-strangler-pattern.md](../docs/adr/0002-strangler-pattern.md#rollback-strategy).
+
 ## Running it standalone
 
 Requires JDK 17. The Gradle wrapper is committed, so no local Gradle
@@ -22,15 +27,19 @@ root `docker-compose.yml`. Start that first:
 
 ```bash
 # from the repo root
-docker compose up -d legacy-db
+docker compose --profile legacy up -d legacy-db
 ```
 
 Or run the whole thing (API + its database) via Docker Compose from the
 repo root:
 
 ```bash
-docker compose up legacy-db legacy-api
+docker compose --profile legacy up legacy-db legacy-api
 ```
+
+(`legacy-db` and `legacy-api` sit behind the `legacy` profile since Phase
+4's cutover, so a plain `docker compose up` no longer starts them - see
+the root README.)
 
 The API is then reachable at `http://localhost:8081/api/...` (mapped from
 the container's internal port 8080).
@@ -61,7 +70,7 @@ database instead, so tests never depend on a live Postgres instance.
 
 ## Trying it manually
 
-With the service running (`docker compose up legacy-db legacy-api` from the
+With the service running (`docker compose --profile legacy up legacy-db legacy-api` from the
 repo root):
 
 ```bash
@@ -86,13 +95,13 @@ curl -X POST http://localhost:8081/api/orders/1/confirm
 
 ## Responsibility within the system
 
-This service is the one actually serving traffic through Phases 1-3. The
-[migration-gateway](../migration-gateway/README.md) forwards every request
-here until an entity's contract tests pass against
-[new-api](../new-api/README.md) and its `routing.yml` entry is switched
-over (see [docs/migration-log.md](../docs/migration-log.md)). It is not
-touched again after that beyond staying available for reference and
-rollback, until Phase 4 moves it behind the `legacy` Docker Compose profile.
+This service served traffic through Phases 1-3, entity by entity, as
+[migration-gateway](../migration-gateway/README.md) forwarded requests
+here until each entity's contract tests passed against
+[new-api](../new-api/README.md) and its `routing.yml` entry switched over
+(see [docs/migration-log.md](../docs/migration-log.md)). As of Phase 4's
+cutover it sits behind the `legacy` Docker Compose profile, switched off
+by default and kept solely for reference and rollback.
 
 ## Notable implementation decisions
 
